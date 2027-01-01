@@ -1,0 +1,43 @@
+DI QUIET   /   LIVE AND STUDIO
+
+LIVE   /   REAPER
+The Live ZIP includes the effects only. The full Windows ZIP also includes Studio.
+1. Extract the ZIP. In REAPER choose Options > Show REAPER resource path. Copy Live/DIQuietBalanced03.jsfx into Effects. Refresh the FX list.
+2. Choose a mono input. Monitor through DI Quiet Balanced 0.3 before the amp using normal track FX so you can record the dry input.
+3. Keep instrument volume up, mute strings, set Capture to Learn 1 second and wait for Profile active. Try Auto or force the local mains frequency before learning.
+4. Compare Clean, Dry and Removed quietly with gates bypassed. If Removed is silent and Clean equals Dry, verify signal on the left channel and learn again. Relearn after pickup, gain, mains or rate changes.
+5. Balanced adds 160 samples. Fast and Quality are experimental alternatives. Use only one at a time.
+
+实时版   /   REAPER
+解压后在 REAPER 的 Options 菜单打开资源目录，将 Live 文件夹中的 DIQuietBalanced03.jsfx 复制到 Effects，刷新效果器列表。选择单声道输入，打开监听，在音箱模拟前加入 DI Quiet Balanced 0.3，录制原始输入。保持乐器音量，捂住琴弦，选择 Auto 或当地电网频率（中国大陆一般为 50 Hz），再将 Capture 切换到 Learn 1 second。等到 Profile active 后试听 Clean、Dry 和 Removed。更换拾音器、增益、电网频率或采样率后重新学习。仅下载 Live 的压缩包不含下方的 Studio。
+
+STUDIO 4 BETA   /   WINDOWS x64 ONLY
+
+1. Extract the whole ZIP into a permanent folder. Keep DIQuiet and REAPER together.
+2. Open DIQuiet\DIQuiet.exe. No installation or Python setup is required. This is an unsigned beta.
+3. Drop dry WAV files from Explorer or click Add WAV files. Use a writable source folder.
+4. Review the orange noise selection with Hear profile. If you hear a note, pick or string movement, drag across a quieter region of the waveform. Aim for one second of real pickup noise with the strings muted and pickup volume up. Selection length is 0.25 to 1 s. A click seeks.
+5. Choose Auto or force 50 Hz (mainland China) or 60 Hz (US). Click Process audio. Switch Original / Clean / Removed during playback, press Space to play or pause, and use Loop for repeated listening. Monitor affects playback volume only. Start low.
+6. Drag the green output area into your DAW or click Show file. If Windows blocks dragging between apps, open both at the same privilege level or import the file manually.
+
+Each run creates a new 32-bit float WAV beside the original. No source audio is overwritten. Removing a file from the list leaves its WAVs on disk. After changing a control, process again before exporting. Keep exported audio in place if your project references it.
+
+BATCH AND SETTINGS
+
+Process queue runs the whole list sequentially with the current controls. Review each file's selection first. Unvisited files use the quiet-region heuristic. Items marked ! need attention. Cancel stops after the current file.
+Strength blends cleaned and dry audio. Sustain opens the tail gate more above 50. It has no effect in spectral-only fallback. Removed is the difference, which can include wanted sound. If you hear too much pick or string detail there, reduce Strength or select a better noise sample.
+Auto can mistake a sustained note for noise. Short profiles and weak phase tracking use spectral cleanup. Mains selection only affects hum tracking. Check long sustained notes for artifacts and compare at the same volume before using a result.
+
+REAPER   /   OPTIONAL
+
+In Actions > Show action list, choose New action > Load ReaScript. Select the Lua file in this kit's REAPER folder. Load it in place. Add the action to a toolbar or assign a shortcut if desired.
+Select one regular mono WAV item and run DI Quiet - Process selected DI. Studio opens linked to that item. Process and listen, then click Add as new take or Add as new track. The new take becomes active. Select the item and press T to compare. The new track starts muted to avoid doubling. It has no copied track FX. Undo reverses insertion and leaves the saved WAV.
+The action processes the entire underlying source and preserves item position, visible length and source offset. Avoid changing projects or the source while Studio is open. The link expires after one hour. For pitch edits, stretching, take FX or envelopes, first glue a duplicate to a plain WAV. Bypass any live denoiser during comparisons. Keep your amp downstream. If REAPER holds the audio device exclusively, preview from another Windows output or import the WAV into REAPER to listen.
+
+FORMATS
+
+Mono signed PCM or float WAV, 44.1 / 48 / 88.2 / 96 kHz, 1 second to 10 minutes. Identical dual mono channels are accepted in standalone mode. Analysis runs at 44.1 kHz, and output matches source rate and sample count. True stereo, compressed audio and live monitoring are outside this build. The app uses Windows default audio for preview. The JSFX is not required.
+
+中文速查
+完整解压后运行 DIQuiet 文件夹里的 DIQuiet.exe。拖入吉他或贝斯的单声道 WAV。试听橙色区域，确认只有底噪。可拖选 0.25 到 1 秒，建议尽量选满一秒。中国大陆可选 50 Hz，美国可选 60 Hz。点击 Process audio，切换 Original、Clean、Removed 试听。把绿色区域拖回宿主。处理后的 WAV 保存在原文件旁，不覆盖原音频。
+REAPER 用户可在动作列表中加载本包 REAPER 文件夹下的 Lua 脚本。选中一个音频对象并运行动作，处理后可选择作为新 Take 或新轨道返回。新轨道默认静音。按 T 切换 Take。对比时关闭实时降噪，避免重复处理。

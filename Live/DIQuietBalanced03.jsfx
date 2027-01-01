@@ -1,0 +1,198 @@
+desc:DI Quiet Balanced 0.3 (mono DI)
+tags:guitar restoration
+slider1:0<0,1,1{Use profile,Learn 1 second}>Capture
+slider2:30<0,36,1>Maximum reduction (dB)
+slider3:0<-9,12,0.5>Noise sensitivity (dB)
+slider4:12<10,300,1>Tail protection (ms)
+slider5:0<0,2,1{Clean,Removed,Dry}>Listen
+
+slider6:0<0,2,1{Auto,50 Hz,60 Hz}>Mains - relearn after change
+slider7:95<0,100,1>Phase cancellation (%)
+@init
+// Past-only phase estimator with interpolated wavetable subtraction, mono guitar.
+scratch=33000;det=1000; history=8000; taper=11000; spec=15000; table=20000;
+model=23000;votes=23500;raw=24000;memset(raw,0,256);ratio=25000;fast=26000;slow=27000;nearby=28000;sm=29000;
+tau=2*$pi;eps=10^(-23); cycle=phase=tracking=hp=hh=age=lock=amount=target=0;
+memset(history,0,2048);memset(fast,0,3500);
+i=0;loop(2048,taper[i]=.5-.5*cos(tau*i/2048);i+=1;);
+function decide() local(i,t,e,r50,r60) (
+ i=0;r50=r60=0;
+ loop(16,t=det+4*i;e=max(0,t[1]^2+t[2]^2-t[0]*t[1]*t[2]);
+ i<8 ? r50+=e : r60+=e;i+=1;);
+ hz=slider6==0 ? (r50>r60 ? 50 : 60) : 40+10*slider6;
+);
+function buildWave() local(i,h,t,delta,scale,k) (
+ memset(table,0,2048);i=0;
+ loop(56,
+ h=2*i+1;k=floor(h*hz*2048/srate+.5);
+ delta=h*hz*2048/srate-k;
+ scale=(k%2 ? -1 : 1)*4/2048*(1+.645*delta^2+.25*delta^4);
+ t=table+2*h;t[0]=model[2*i]*scale;t[1]=model[2*i+1]*scale;
+ i+=1;);
+ fft_ipermute(table,1024);ifft(table,1024);
+);
+function follow(train) local(i,k,t,h,a,b,x,y,p,q,rel,w,largest,total,trial,count,theta,s,prior,best,off,score,cs,sn,delta) (
+ i=0;k=hp;t=spec;
+ loop(2048,t[0]=history[k]*taper[i];t[1]=0;k=(k+1)%2048;i+=1;t+=2;);
+ fft(spec,2048);fft_permute(spec,2048);
+ phase+=tau*hz*512/srate;phase-=tau*floor(phase/tau);
+ train && age==0 ? (phase=0;lock=1;) : (
+  largest=eps;i=0;loop(56,largest=max(largest,model[i]^2+model[i+1]^2);i+=2;);
+  total=0;i=0;
+  loop(56,
+   h=i+1;t=spec+2*floor(h*hz*2048/srate+.5);
+   a=model[i];b=model[i+1];x=t[0];y=t[1];p=a*a+b*b;q=x*x+y*y;
+   rel=q/(p+eps);
+   w=min(1,sqrt(p/largest)*18)*min(1,min(3/(rel+eps),4*rel));
+   total+=w;w/=sqrt(p*q+eps);
+   votes[i]=(a*x+b*y)*w;votes[i+1]=(a*y-b*x)*w;i+=2;
+  );
+  // Global acquisition via inverse FFT. Local tracking uses a fine phase grid.
+  !lock ? (
+   memset(scratch,0,2048);i=0;loop(56,t=scratch+2*(i+1);t[0]=votes[i];t[1]=-votes[i+1];i+=2;);
+   fft_ipermute(scratch,1024);ifft(scratch,1024);best=-100;i=0;
+   loop(1024,scratch[2*i]>best ? (best=scratch[2*i];phase=i*tau/1024;);i+=1;);
+   score=best;
+  ) : (
+   trial=-5;best=-100;
+   loop(11,theta=phase+trial*tau/2048;s=0;i=0;
+    loop(56,s+=votes[i]*cos((i+1)*theta)+votes[i+1]*sin((i+1)*theta);i+=2;);
+    prior=s-.055*trial*trial;
+    prior>best ? (best=prior;off=trial;score=s;);trial+=1;);
+   phase+=off*tau/2048;
+  );
+  confidence=score/max(1,total);
+  total>3 && confidence>(lock ? .43 : .68) ? tracking=28 : tracking=max(0,tracking-1);
+  lock=tracking>0;
+  target=min(1,tracking/10)*min(1,total/2);
+ );
+ train ? (
+  i=0;loop(56,h=i+1;t=spec+2*floor(h*hz*2048/srate+.5);
+   cs=cos(h*phase);sn=sin(h*phase);
+   model[i]+=(t[0]*cs+t[1]*sn-model[i])/(age+1);
+   model[i+1]+=(t[1]*cs-t[0]*sn-model[i+1])/(age+1);i+=2;);
+  age+=1;
+ );
+ delta=phase/tau+hz*1024/srate-cycle;
+ delta-=floor(delta+.5);
+ abs(delta)>.03 ? (cycle+=delta;amount=0;delta=0;);
+ incr=hz/srate+delta/512;
+);
+function infer(a,b,c,d,e,f) local(y,z) (
+ y=(-0.266889095);
+ z=(-0.270380616)+(1.397241354)*a+(0.943059266)*b+(1.517809749)*c+(-0.189977556)*d+(0.015263857)*e+(-0.065394416)*f; y+=(0.637853920)*max(z,.08*z);
+ z=(0.969036520)+(-0.306372643)*a+(0.133442029)*b+(0.125065878)*c+(-0.644996881)*d+(-0.445481479)*e+(-0.710264862)*f; y+=(-0.489667147)*max(z,.08*z);
+ z=(0.292846441)+(-0.152139023)*a+(0.186506510)*b+(0.517759681)*c+(-0.930865407)*d+(-0.731821299)*e+(0.655956566)*f; y+=(-0.890373409)*max(z,.08*z);
+ z=(0.351480305)+(-1.058952928)*a+(-0.119455509)*b+(0.501745105)*c+(-0.374301881)*d+(-0.341152996)*e+(0.666076899)*f; y+=(-0.799666047)*max(z,.08*z);
+ z=(0.359252334)+(0.025197184)*a+(0.977007449)*b+(-0.303824127)*c+(0.009022693)*d+(-1.434039354)*e+(0.440999568)*f; y+=(-0.604425848)*max(z,.08*z);
+ z=(-0.202964187)+(0.291538179)*a+(0.156124696)*b+(-0.485848755)*c+(-0.280438870)*d+(0.300911307)*e+(-0.504911542)*f; y+=(0.188592181)*max(z,.08*z);
+ z=(0.411087960)+(0.757152021)*a+(-0.928216696)*b+(0.275627553)*c+(-0.509891689)*d+(-0.626153290)*e+(0.174159661)*f; y+=(-1.034468174)*max(z,.08*z);
+ z=(0.651030958)+(0.945682526)*a+(-0.416542560)*b+(-1.274856806)*c+(-0.205002040)*d+(-0.371183127)*e+(0.049175695)*f; y+=(-1.075343490)*max(z,.08*z);
+ 1/(1+exp(-max(-25,min(25,y))));
+);
+// Stereo linked, periodic Hann analysis + synthesis, four overlapping frames.
+N=256; H=N/4; bins=N/2+1;
+win=0; inL=5000; inR=10000; outL=6000; outR=20000;
+leftFFT=30000; rightFFT=35000; profile=45000; peak=48000; accum=51000;
+delayN=160; offsetN=N-delayN; pdc_delay=delayN; pdc_bot_ch=0; pdc_top_ch=2;
+pos=hop=learning=0;
+memset(inL,0,256);memset(outL,0,256); memset(peak,0,bins);
+i=0; loop(N,win[i]=0.5-0.5*cos(2*$pi*i/N);i+=1;);
+// Truncate the early part of the synthesis window and normalize each hop phase.
+syn=4000;norms=3500;memset(norms,0,H);
+i=0;loop(delayN,
+ syn[i]=.5-.5*cos(tau*i/delayN);
+ norms[i%H]+=syn[i]*win[i+offsetN];i+=1;
+);
+i=0;loop(delayN,syn[i]/=N*norms[i%H];i+=1;);
+function analyze(src,buf) local(j,k,t) (
+  j=0;k=pos;t=buf;
+  loop(N,t[0]=src[k]*win[j];t[1]=0;t+=2;j+=1;k=(k+1)%N;);
+  fft(buf,N);fft_permute(buf,N);
+);
+function synth(buf,dest) local(j,k,t) (
+  fft_ipermute(buf,N);ifft(buf,N);
+  j=0;k=pos;t=buf+2*offsetN;
+  loop(delayN,dest[k]+=t[0]*syn[j];t+=2;j+=1;k=(k+1)%N;);
+);
+function scale_pair(buf,j,g) local(t) (
+  t=buf+2*j;t[0]*=g;t[1]*=g;
+  j>0 && j<N/2 ? (t=buf+2*(N-j);t[0]*=g;t[1]*=g;);
+);
+@slider
+floorGain=10^(-slider2/20);
+sensitivity=10^(slider3/10);
+decay=exp(-H/(srate*slider4*.001));
+slider1 && !learning ? (
+ samples=age=frames=tracking=lock=amount=target=0;learning=1;profileRate=0;
+ memset(det,0,64);memset(model,0,112);memset(accum,0,bins);memset(fast,0,3500);
+ i=0;loop(16,t=det+4*i;t[0]=2*cos(tau*(i<8 ? 50 : 60)*(2*(i%8)+1)/srate);i+=1;);
+);
+!slider1 ? learning=0;
+@serialize
+file_var(0,profileRate);file_var(0,hz);file_mem(0,model,112);file_mem(0,profile,129);
+file_avail(0)>=0 ? buildWave();
+@sample
+learning ? (
+ samples+=1;
+ samples<=floor(srate*.2) ? (
+  i=0;loop(16,t=det+4*i;v=spl0+t[0]*t[1]-t[2];t[2]=t[1];t[1]=v;i+=1;);
+  samples==floor(srate*.2) ? decide();
+ );
+);
+active=profileRate==srate && !learning;
+dry=raw[(pos+offsetN)%N];raw[pos]=spl0;
+history[hp]=spl0;hp=(hp+1)%2048;
+cycle-=floor(cycle);idx=floor(cycle*1024);frac=cycle*1024-idx;
+est=table[2*idx]*(1-frac)+table[2*((idx+1)%1024)]*frac;
+amount+=.003*(target-amount);cycle+=incr;
+inL[pos]=spl0-((active || (learning && samples>.65*srate)) ? amount*est*slider7*.01*(1-floorGain) : 0);
+wet=active ? outL[pos] : dry;
+spl0=spl1=slider5==2 ? dry : slider5==1 ? dry-wet : wet;
+outL[pos]=0;pos=(pos+1)%N;hop+=1;hh+=1;
+hh>=512 ? (
+ hh=0;
+ learning && samples>.2*srate ? (
+  follow(samples<.63*srate);
+  samples>=.63*srate && samples<.63*srate+512 ? buildWave();
+ ) : active ? follow(0);
+);
+hop>=H ? (
+ hop=0;analyze(inL,leftFFT);
+ j=0;t=leftFFT;
+ loop(bins,
+  power=t[0]*t[0]+t[1]*t[1];
+  learning && samples>.70*srate ? accum[j]+=power;
+  ratio[j]=power/(profile[j]*sensitivity+eps);
+  j+=1;t+=2;
+ );
+ active ? (
+  j=0;
+  loop(bins,
+   q=ratio[j];l=(ratio[max(0,j-1)]+q+ratio[min(bins-1,j+1)])/3;
+   fast[j]+=.18*(q-fast[j]);slow[j]+=.045*(q-slow[j]);nearby[j]+=.18*(l-nearby[j]);
+   gain=infer(log(.05+q)/4,log(.05+fast[j])/4,log(.05+slow[j])/4,log(.05+l)/4,log(.05+nearby[j])/4,min(1,j*srate/N/4000));
+   j*srate>2000*N ? gain*=.45+.55*gain;
+   gain=max(gain,min(1,max(0,(q-16)/48)));
+   sm[j]=gain>sm[j] ? .65*gain+.35*sm[j] : decay*sm[j]+(1-decay)*gain;
+   scale_pair(leftFFT,j,floorGain+(1-floorGain)*sm[j]);j+=1;
+  );
+ );
+ synth(leftFFT,outL);
+ learning && samples>.70*srate ? (
+  frames+=1;
+  samples>=srate ? (
+   j=0;energy=0;loop(bins,profile[j]=accum[j]/frames;energy+=profile[j];j+=1;);
+   energy>0.0000000001 ? profileRate=srate;
+   learning=slider1=0;sliderchange(slider1);
+  );
+ );
+);
+@gfx 410 62
+gfx_clear=0x201915;
+gfx_setfont(1,"Segoe UI",17);
+gfx_set(0.45,0.88,0.8);gfx_x=12;gfx_y=7;
+learning ? gfx_printf("Learning   %d%%",100*samples/srate) :
+profileRate==srate ? gfx_drawstr("Profile active") : gfx_drawstr("Dry   /   Learn with strings muted");
+gfx_x=12;gfx_y=32;gfx_set(0.74,0.78,0.83);
+gfx_printf("LIVE    %.2f ms    /    %d Hz mains    /    %d Hz audio",1000*delayN/srate,hz,srate);
